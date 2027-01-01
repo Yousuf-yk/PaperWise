@@ -91,7 +91,6 @@ async function convertImage(file, target) {
   const image = await createImageBitmap(file).catch(() => {
     throw new Error("This image could not be read. It may be damaged.");
   });
-  // JPG has no transparency, so put a white background behind it
   const { canvas, context } = newCanvas(image.width, image.height, target === "jpg" ? "#fff" : null);
   context.drawImage(image, 0, 0);
 
@@ -100,7 +99,6 @@ async function convertImage(file, target) {
   const { PDFDocument } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   const png = await doc.embedPng(await (await canvasToBlob(canvas, "png")).arrayBuffer());
-  // Fit the longer side to the longer side of A4
   const scale = 842 / Math.max(png.width, png.height);
   const width = png.width * scale;
   const height = png.height * scale;
@@ -143,7 +141,6 @@ async function convertPdf(file, target) {
     }
     if (images.length === 1) return { blob: images[0], ext: target };
 
-    // Several pages: put all the images in one ZIP
     const { default: JSZip } = await import("jszip");
     const zip = new JSZip();
     images.forEach((image, i) => zip.file(`page-${String(i + 1).padStart(3, "0")}.${target}`, image));
@@ -161,7 +158,6 @@ async function convertDocx(file, target) {
   });
   if (target === "txt") return { blob: textBlob(result.value), ext: "txt" };
 
-  // Drop links that could run scripts when the HTML file is opened
   const body = new DOMParser().parseFromString(result.value, "text/html").body;
   body.querySelectorAll("a[href]").forEach((a) => {
     if (!/^(https?:|mailto:|#)/i.test(a.getAttribute("href"))) a.removeAttribute("href");
@@ -170,7 +166,6 @@ async function convertDocx(file, target) {
   return { blob: textBlob(html, "text/html"), ext: "html" };
 }
 
-/* Text is drawn as page images, so Hindi and other languages display correctly */
 async function convertText(file) {
   const { PDFDocument } = await import("pdf-lib");
   const text = (await file.text()).replace(/\r\n?/g, "\n").replace(/\t/g, "    ");
@@ -189,7 +184,6 @@ async function convertText(file) {
       }
       if (line.trim()) lines.push(line);
       line = "";
-      // Break words that are wider than a whole line
       for (const char of word.trimStart()) {
         if (measure.measureText(line + char).width > W - margin * 2) {
           lines.push(line);
@@ -269,7 +263,6 @@ async function convertTable(file, extension, target) {
 
   if (target === "csv") {
     const { default: Papa } = await import("papaparse");
-    // BOM lets Excel show non-English text correctly
     return { blob: textBlob("\uFEFF" + Papa.unparse(rows, { escapeFormulae: true }), "text/csv"), ext: "csv" };
   }
 
@@ -378,326 +371,338 @@ const FileConverter = () => {
   const availableFormats = CONVERSIONS[extension] || [];
 
   return (
-    <main className="relative isolate flex min-h-screen flex-col overflow-hidden bg-[#f6f7f4] px-4 py-7 font-sans text-[#29342c] sm:px-6 sm:py-10">
-
-      {/* Background */}
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#FFFDF5] font-sans text-black">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-      >
-        <div className="absolute -left-40 -top-40 h-[28rem] w-[28rem] rounded-full bg-[#dfe9df]/70 blur-3xl" />
-        <div className="absolute -bottom-48 -right-40 h-[32rem] w-[32rem] rounded-full bg-[#e9ede5]/80 blur-3xl" />
-        <div className="absolute inset-0 opacity-[0.18] [background-image:radial-gradient(#819283_0.7px,transparent_0.7px)] [background-size:22px_22px]" />
-      </div>
+        className="pointer-events-none absolute inset-0 -z-10 [background-image:linear-gradient(to_right,#00000018_1px,transparent_1px),linear-gradient(to_bottom,#00000018_1px,transparent_1px)] [background-size:40px_40px]"
+      />
 
-      {/* Header */}
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between">
-        <Link href="/" className="group inline-flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2e3c32] text-white shadow-sm transition-transform duration-300 group-hover:-rotate-6">
-            <FileText className="h-5 w-5" />
-          </span>
-
-          <span>
-            <span className="block text-sm font-bold tracking-tight text-[#29342c]">
-              Paperwise
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-8 sm:px-8 sm:py-10">
+        <header className="flex items-center justify-between">
+          <Link href="/" className="group inline-flex items-center gap-3.5">
+            <span className="flex h-12 w-12 items-center justify-center rounded-lg border-[3px] border-black bg-[#FF1E8E] text-white shadow-[4px_4px_0px_0px_#000] transition-transform duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:shadow-[6px_6px_0px_0px_#000]">
+              <FileText className="h-6 w-6" strokeWidth={2.5} />
             </span>
-            <span className="block text-[10px] font-semibold tracking-[0.16em] text-[#8a958b]">
-              STUDENT PDF TOOLS
-            </span>
-          </span>
-        </Link>
 
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-full border border-[#e2e8e0] bg-white/70 px-3.5 py-2 text-xs font-medium text-[#718075] transition hover:bg-white"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to tools
-        </Link>
-      </header>
-
-      {/* Main */}
-      <section className="mx-auto w-full max-w-5xl flex-1 py-14 sm:py-20">
-
-        {/* Heading */}
-        <div className="mb-10 text-center">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#dce5dc] bg-white/80 px-3.5 py-2 text-[10px] font-bold tracking-[0.16em] text-[#6e8673] shadow-sm">
-            <RefreshCw className="h-3.5 w-3.5" />
-            SIMPLE FILE CONVERSION
-          </div>
-
-          <h1 className="text-4xl font-semibold tracking-[-0.055em] text-[#27332b] sm:text-5xl">
-            File Converter
-          </h1>
-
-          <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-[#758077]">
-            Convert your files into the formats you need.
-            Upload, choose a format, and download.
-          </p>
-        </div>
-
-        {/* Converter */}
-        <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-[1fr_1fr]">
-
-          {/* Left: Upload */}
-          <div className="flex flex-col rounded-[1.5rem] border border-[#e3e9e1] bg-white/90 p-5 shadow-[0_12px_40px_rgba(40,58,43,0.04)] sm:p-7">
-
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-[#354338]">
-                  Upload file
-                </h2>
-                <p className="mt-1 text-xs text-[#929d93]">
-                  Select a file from your device
-                </p>
-              </div>
-
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf3ed] text-[#66816c]">
-                <Upload className="h-4 w-4" />
+            <span>
+              <span className="block text-xl font-black uppercase leading-none tracking-tight text-black">
+                Paperwise
               </span>
+              <span className="mt-1 inline-block rounded-full border-2 border-black bg-[#A3E635] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-black">
+                Student PDF Tools
+              </span>
+            </span>
+          </Link>
+
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-white px-4 py-2 text-xs font-black uppercase tracking-wide text-black shadow-[4px_4px_0px_0px_#000] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[#FFDE59] hover:shadow-[6px_6px_0px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_0px_#000]"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={2.5} />
+            Back to Tools
+          </Link>
+        </header>
+
+        <section className="mx-auto w-full max-w-5xl flex-1 py-12 sm:py-16">
+          <div className="mb-10 flex flex-col items-center text-center">
+            <div className="mb-4 inline-flex -rotate-2 items-center gap-1.5 border-[3px] border-black bg-[#00D2FF] px-4 py-1.5 text-xs font-black uppercase tracking-widest text-black shadow-[4px_4px_0px_0px_#000]">
+              <RefreshCw className="h-4 w-4" strokeWidth={2.5} />
+              Simple File Conversion
             </div>
 
-            <input
-              ref={inputRef}
-              type="file"
-              accept={ACCEPT}
-              className="hidden"
-              onChange={(e) => {
-                handleFile(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
+            <h1 className="text-4xl font-black uppercase tracking-tight text-black sm:text-6xl">
+              <span className="inline-block border-[3px] border-black bg-[#FFDE59] px-4 py-1 shadow-[6px_6px_0px_0px_#000]">
+                File Converter
+              </span>
+            </h1>
 
-            {!file ? (
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  handleFile(e.dataTransfer.files?.[0]);
-                }}
-                className={`flex min-h-[260px] flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 text-center transition-all duration-200 ${
-                  isDragging
-                    ? "border-[#78917d] bg-[#edf3ed]"
-                    : "border-[#dce5dc] bg-[#fafbf9] hover:border-[#9bb09d] hover:bg-[#f5f8f4]"
-                }`}
-              >
-                <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#edf3ed] text-[#66816c]">
-                  <Upload className="h-7 w-7" />
+            <p className="mx-auto mt-6 max-w-lg border-l-4 border-black pl-4 text-left text-sm font-bold leading-relaxed text-black/80 sm:text-base">
+              Convert your files into the formats you need. Upload, choose a
+              format, and download.
+            </p>
+          </div>
+
+          <div className="mb-8 h-3 w-full border-y-[3px] border-black bg-[repeating-linear-gradient(-45deg,#FFDE59,#FFDE59_10px,#000_10px,#000_20px)]" />
+
+          <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
+            <div className="flex flex-col overflow-hidden rounded-xl border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_#000]">
+              <div className="flex items-center justify-between border-b-[3px] border-black bg-[#FFDE59] px-6 py-4">
+                <div>
+                  <h2 className="text-lg font-black uppercase tracking-tight text-black">
+                    Upload File
+                  </h2>
+                  <p className="text-xs font-bold text-black/80">
+                    Select a file from your device
+                  </p>
+                </div>
+
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg border-[3px] border-black bg-white text-black shadow-[3px_3px_0px_0px_#000]">
+                  <Upload className="h-5 w-5" strokeWidth={2.5} />
                 </span>
+              </div>
 
-                <span className="text-sm font-semibold text-[#405747]">
-                  Drop your file here
+              <div className="flex flex-1 flex-col p-5 sm:p-6">
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept={ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    handleFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+
+                {!file ? (
+                  <button
+                    type="button"
+                    onClick={() => inputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDragging(false);
+                      handleFile(e.dataTransfer.files?.[0]);
+                    }}
+                    className={`flex min-h-[260px] flex-1 flex-col items-center justify-center rounded-xl border-[3px] border-dashed px-5 text-center transition-all duration-150 ${
+                      isDragging
+                        ? "border-black bg-[#A3E635]"
+                        : "border-black bg-[#FFF8DC] hover:bg-[#FFDE59]/40"
+                    }`}
+                  >
+                    <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-xl border-[3px] border-black bg-[#FF1E8E] text-white shadow-[4px_4px_0px_0px_#000]">
+                      <Upload className="h-8 w-8" strokeWidth={2.5} />
+                    </span>
+
+                    <span className="text-base font-black uppercase tracking-tight text-black">
+                      Drop your file here
+                    </span>
+
+                    <span className="mt-1.5 text-xs font-bold text-black/75">
+                      or click to browse your device
+                    </span>
+
+                    <span className="mt-5 rounded-md border-[3px] border-black bg-black px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-[4px_4px_0px_0px_#A3E635]">
+                      Choose File
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center rounded-xl border-[3px] border-black bg-[#FFF8DC] p-5 text-center">
+                    <span className="flex h-16 w-16 items-center justify-center rounded-xl border-[3px] border-black bg-[#A3E635] text-black shadow-[4px_4px_0px_0px_#000]">
+                      <Icon className="h-8 w-8" strokeWidth={2.5} />
+                    </span>
+
+                    <h3 className="mt-5 max-w-full break-all text-sm font-black text-black">
+                      {file.name}
+                    </h3>
+
+                    <p className="mt-2 inline-block rounded-full border-2 border-black bg-white px-3 py-0.5 text-xs font-black uppercase text-black">
+                      {formatSize(file.size)} · {extension.toUpperCase()}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={removeFile}
+                      disabled={loading}
+                      className="mt-5 inline-flex items-center gap-1.5 rounded-md border-[3px] border-black bg-white px-3.5 py-2 text-xs font-black uppercase text-black shadow-[3px_3px_0px_0px_#000] transition hover:bg-[#FF1E8E] hover:text-white disabled:opacity-50"
+                    >
+                      <X className="h-4 w-4" strokeWidth={2.5} />
+                      Remove File
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-5 flex items-center gap-2 rounded-md border-2 border-black bg-[#FFFDF5] px-3 py-2 text-xs font-bold text-black">
+                  <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+                  Your file stays on your device. Nothing is uploaded.
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col overflow-hidden rounded-xl border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_#000]">
+              <div className="flex items-center justify-between border-b-[3px] border-black bg-[#A3E635] px-6 py-4">
+                <div>
+                  <h2 className="text-lg font-black uppercase tracking-tight text-black">
+                    Output Format
+                  </h2>
+                  <p className="text-xs font-bold text-black/80">
+                    Choose your desired file format
+                  </p>
+                </div>
+
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg border-[3px] border-black bg-white text-black shadow-[3px_3px_0px_0px_#000]">
+                  <FileOutput className="h-5 w-5" strokeWidth={2.5} />
                 </span>
+              </div>
 
-                <span className="mt-2 text-xs text-[#929d93]">
-                  or click to browse your device
-                </span>
+              <div className="flex flex-1 flex-col p-5 sm:p-6">
+                <label className="mb-2 text-xs font-black uppercase tracking-wider text-black">
+                  Convert to
+                </label>
 
-                <span className="mt-5 rounded-lg bg-[#2e3c32] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#526c58]">
-                  Choose file
-                </span>
-              </button>
-            ) : (
-              <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center rounded-2xl border border-[#e3e9e1] bg-[#fafbf9] p-5 text-center">
+                <div className="relative">
+                  <select
+                    value={targetFormat}
+                    onChange={(e) => {
+                      setTargetFormat(e.target.value);
+                      setError("");
+                      setSuccess(false);
+                    }}
+                    disabled={!file || loading}
+                    className="w-full appearance-none rounded-lg border-[3px] border-black bg-[#FFFDF5] px-4 py-3.5 pr-10 text-sm font-black uppercase text-black shadow-[3px_3px_0px_0px_#000] outline-none transition focus:bg-[#FFDE59] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">
+                      {file ? "Select output format" : "Upload a file first"}
+                    </option>
 
-                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#edf3ed] text-[#66816c]">
-                  <Icon className="h-8 w-8" />
-                </span>
+                    {availableFormats.map((format) => (
+                      <option key={format} value={format}>
+                        {format.toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
 
-                <h3 className="mt-5 max-w-full break-all text-sm font-semibold text-[#354338]">
-                  {file.name}
-                </h3>
+                  <ArrowDown
+                    className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-black"
+                    strokeWidth={2.5}
+                  />
+                </div>
 
-                <p className="mt-2 text-xs text-[#929d93]">
-                  {formatSize(file.size)} · {extension.toUpperCase()}
-                </p>
+                {extension === "pdf" && (targetFormat === "jpg" || targetFormat === "png") && (
+                  <p className="mt-2.5 text-xs font-bold text-black/75">
+                    PDFs with several pages download as a ZIP of images.
+                  </p>
+                )}
+                {extension === "xlsx" && targetFormat && (
+                  <p className="mt-2.5 text-xs font-bold text-black/75">
+                    Only the first sheet is converted.
+                  </p>
+                )}
+
+                <div className="my-6 flex flex-1 flex-col items-center justify-center rounded-xl border-[3px] border-black bg-[#FFFDF5] p-5">
+                  <div className="flex w-full items-center justify-center gap-3">
+                    <div className="flex h-20 w-20 flex-col items-center justify-center rounded-lg border-[3px] border-black bg-[#FFDE59] text-black shadow-[4px_4px_0px_0px_#000]">
+                      <Icon className="h-7 w-7" strokeWidth={2.5} />
+                      <span className="mt-1 text-[10px] font-black uppercase">
+                        {extension ? extension.toUpperCase() : "FILE"}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-1 items-center justify-center">
+                      <div className="h-[3px] flex-1 bg-black" />
+                      <span className="mx-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-black bg-[#FF1E8E] text-white">
+                        <RefreshCw className="h-4 w-4" strokeWidth={2.5} />
+                      </span>
+                      <div className="h-[3px] flex-1 bg-black" />
+                    </div>
+
+                    <div
+                      className={`flex h-20 w-20 flex-col items-center justify-center rounded-lg border-[3px] border-black shadow-[4px_4px_0px_0px_#000] ${
+                        targetFormat
+                          ? "bg-[#00D2FF] text-black"
+                          : "border-dashed bg-white text-black/40"
+                      }`}
+                    >
+                      <FileOutput className="h-7 w-7" strokeWidth={2.5} />
+                      <span className="mt-1 text-[10px] font-black uppercase">
+                        {targetFormat ? targetFormat.toUpperCase() : "OUTPUT"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="mt-5 text-xs font-black uppercase tracking-wide text-black/80">
+                    {targetFormat
+                      ? `Ready to convert to ${targetFormat.toUpperCase()}`
+                      : "Your converted file will appear here"}
+                  </p>
+                </div>
 
                 <button
                   type="button"
-                  onClick={removeFile}
-                  disabled={loading}
-                  className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-[#e3e9e1] bg-white px-3 py-2 text-xs font-medium text-[#8b7777] transition hover:border-red-200 hover:text-red-600"
+                  onClick={handleConvert}
+                  disabled={!file || !targetFormat || loading}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border-[3px] border-black bg-[#FF1E8E] px-5 py-4 text-sm font-black uppercase tracking-wider text-white shadow-[5px_5px_0px_0px_#000] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_0px_#000] disabled:cursor-not-allowed disabled:bg-black/20 disabled:text-black/50 disabled:shadow-none"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  Remove file
+                  {loading ? (
+                    <>
+                      <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={2.5} />
+                      Converting...
+                    </>
+                  ) : (
+                    <>
+                      Convert & Download
+                      <ArrowRight className="h-5 w-5" strokeWidth={2.5} />
+                    </>
+                  )}
                 </button>
-              </div>
-            )}
 
-            <div className="mt-5 flex items-center gap-2 text-[11px] text-[#929d93]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#88a08c]" />
-              Your file stays on your device. Nothing is uploaded.
-            </div>
-          </div>
-
-          {/* Right: Format */}
-          <div className="flex flex-col rounded-[1.5rem] border border-[#e3e9e1] bg-white/90 p-5 shadow-[0_12px_40px_rgba(40,58,43,0.04)] sm:p-7">
-
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-[#354338]">
-                  Output format
-                </h2>
-                <p className="mt-1 text-xs text-[#929d93]">
-                  Choose your desired file format
-                </p>
-              </div>
-
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf3ed] text-[#66816c]">
-                <FileOutput className="h-4 w-4" />
-              </span>
-            </div>
-
-            <div className="flex flex-1 flex-col">
-              <label className="mb-2 text-xs font-semibold text-[#657468]">
-                Convert to
-              </label>
-
-              <div className="relative">
-                <select
-                  value={targetFormat}
-                  onChange={(e) => {
-                    setTargetFormat(e.target.value);
-                    setError("");
-                    setSuccess(false);
-                  }}
-                  disabled={!file || loading}
-                  className="w-full appearance-none rounded-xl border border-[#e3e9e1] bg-[#fafbf9] px-4 py-3.5 pr-10 text-sm font-medium text-[#405747] outline-none transition focus:border-[#8ca48f] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <option value="">
-                    {file ? "Select output format" : "Upload a file first"}
-                  </option>
-
-                  {availableFormats.map((format) => (
-                    <option key={format} value={format}>
-                      {format.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
-
-                <ArrowDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a958b]" />
-              </div>
-
-              {extension === "pdf" && (targetFormat === "jpg" || targetFormat === "png") && (
-                <p className="mt-2 text-xs text-[#929d93]">PDFs with several pages download as a ZIP of images.</p>
-              )}
-              {(extension === "xlsx" && targetFormat) && (
-                <p className="mt-2 text-xs text-[#929d93]">Only the first sheet is converted.</p>
-              )}
-
-              {/* Conversion Preview */}
-              <div className="my-7 flex flex-1 flex-col items-center justify-center rounded-2xl border border-[#e8ede6] bg-[#fafbf9] p-5">
-
-                <div className="flex w-full items-center justify-center gap-3">
-
-                  <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border border-[#e3e9e1] bg-white text-[#66816c]">
-                    <Icon className="h-6 w-6" />
-                    <span className="mt-1 text-[9px] font-bold">
-                      {extension ? extension.toUpperCase() : "FILE"}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-1 items-center justify-center">
-                    <div className="h-px flex-1 bg-[#dce5dc]" />
-                    <RefreshCw className="mx-2 h-4 w-4 text-[#78917d]" />
-                    <div className="h-px flex-1 bg-[#dce5dc]" />
-                  </div>
-
-                  <div className={`flex h-16 w-16 flex-col items-center justify-center rounded-xl border ${
-                    targetFormat
-                      ? "border-[#dce5dc] bg-[#edf3ed] text-[#66816c]"
-                      : "border-dashed border-[#dce5dc] bg-white text-[#b3beb3]"
-                  }`}>
-                    <FileOutput className="h-6 w-6" />
-                    <span className="mt-1 text-[9px] font-bold">
-                      {targetFormat
-                        ? targetFormat.toUpperCase()
-                        : "OUTPUT"}
-                    </span>
-                  </div>
-                </div>
-
-                <p className="mt-5 text-xs font-medium text-[#929d93]">
-                  {targetFormat
-                    ? `Ready to convert to ${targetFormat.toUpperCase()}`
-                    : "Your converted file will appear here"}
-                </p>
-              </div>
-
-              {/* Convert Button */}
-              <button
-                type="button"
-                onClick={handleConvert}
-                disabled={!file || !targetFormat || loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2e3c32] px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#526c58] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {loading ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    Converting...
-                  </>
-                ) : (
-                  <>
-                    Convert & Download
-                    <ArrowRight className="h-4 w-4" />
-                  </>
+                {success && (
+                  <p className="mt-4 flex items-center justify-center gap-2 rounded-md border-2 border-black bg-[#A3E635] px-3 py-2 text-xs font-black uppercase text-black shadow-[3px_3px_0px_0px_#000]">
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={2.5} />
+                    File converted and downloaded!
+                  </p>
                 )}
-              </button>
 
-              {success && (
-                <p className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-[#66816c]">
-                  <CheckCircle2 className="h-4 w-4" />
-                  File converted and downloaded!
-                </p>
-              )}
-
-              {error && (
-                <p className="mt-4 flex items-center justify-center gap-2 text-xs text-red-600">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  {error}
-                </p>
-              )}
+                {error && (
+                  <p className="mt-4 flex items-center justify-center gap-2 rounded-md border-2 border-black bg-[#FF5722] px-3 py-2 text-xs font-black text-white shadow-[3px_3px_0px_0px_#000]">
+                    <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+                    {error}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
+
+          <div className="mt-8 overflow-hidden rounded-xl border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_#000]">
+            <div className="border-b-[3px] border-black bg-[#00D2FF] px-5 py-3">
+              <h2 className="text-sm font-black uppercase tracking-wider text-black">
+                What You Can Convert
+              </h2>
+            </div>
+            <ul className="grid gap-3 p-5 text-xs font-bold text-black sm:grid-cols-2 lg:grid-cols-3">
+              <li className="rounded-md border-2 border-black bg-[#FFF8DC] px-3 py-2">
+                <b className="font-black">JPG, PNG, WEBP</b> → the other two, or PDF
+              </li>
+              <li className="rounded-md border-2 border-black bg-[#FFF8DC] px-3 py-2">
+                <b className="font-black">GIF, BMP</b> → JPG, PNG or PDF
+              </li>
+              <li className="rounded-md border-2 border-black bg-[#FFF8DC] px-3 py-2">
+                <b className="font-black">PDF</b> → JPG, PNG or TXT
+              </li>
+              <li className="rounded-md border-2 border-black bg-[#FFF8DC] px-3 py-2">
+                <b className="font-black">Word (DOCX)</b> → TXT or HTML
+              </li>
+              <li className="rounded-md border-2 border-black bg-[#FFF8DC] px-3 py-2">
+                <b className="font-black">TXT</b> → PDF
+              </li>
+              <li className="rounded-md border-2 border-black bg-[#FFF8DC] px-3 py-2">
+                <b className="font-black">CSV, Excel, JSON</b> → each other
+              </li>
+            </ul>
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-4 text-xs font-black uppercase tracking-wide text-black">
+            <span className="inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-[#A3E635] px-4 py-2.5 shadow-[4px_4px_0px_0px_#000]">
+              <ShieldCheck className="h-4 w-4" strokeWidth={2.5} />
+              Simple File Conversion
+            </span>
+
+            <span className="inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-[#00D2FF] px-4 py-2.5 shadow-[4px_4px_0px_0px_#000]">
+              <FileText className="h-4 w-4" strokeWidth={2.5} />
+              Multiple File Formats
+            </span>
+          </div>
+        </section>
+      </div>
+
+      <footer className="w-full">
+        <div className="h-3 w-full border-t-[3px] border-black bg-[repeating-conic-gradient(#000_0%_25%,#fff_0%_50%)] [background-size:14px_14px]" />
+        <div className="bg-black py-4 text-center text-xs font-black uppercase tracking-widest text-white">
+          Paperwise · Make your study material work better for you.
         </div>
-
-        {/* Supported conversions */}
-        <div className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white/90 p-5">
-          <h2 className="text-sm font-semibold text-[#354338]">What you can convert</h2>
-          <ul className="mt-3 grid gap-2 text-xs text-[#657468] sm:grid-cols-2">
-            <li><b>JPG, PNG, WEBP</b> → the other two, or PDF</li>
-            <li><b>GIF, BMP</b> → JPG, PNG or PDF</li>
-            <li><b>PDF</b> → JPG, PNG or TXT</li>
-            <li><b>Word (DOCX)</b> → TXT or HTML</li>
-            <li><b>TXT</b> → PDF</li>
-            <li><b>CSV, Excel, JSON</b> → each other</li>
-          </ul>
-        </div>
-
-        {/* Bottom note */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-[11px] font-medium text-[#929d93]">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-4 w-4 text-[#88a08c]" />
-            Simple file conversion
-          </span>
-
-          <span className="inline-flex items-center gap-1.5">
-            <FileText className="h-4 w-4 text-[#88a08c]" />
-            Multiple file formats
-          </span>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="mx-auto w-full max-w-6xl border-t border-[#e5eae3] pt-5 text-center text-[11px] text-[#a0a99f]">
-        Paperwise · Make your study material work better for you.
       </footer>
     </main>
   );

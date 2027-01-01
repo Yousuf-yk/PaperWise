@@ -16,6 +16,7 @@ import {
   drawObject,
 } from "pdf-lib";
 import {
+  ArrowLeft,
   Download,
   Droplet,
   FileText,
@@ -51,10 +52,8 @@ const clampSide = (crop, side, value) => ({
 });
 
 const card =
-  "rounded-2xl border border-[#e6e8e3] bg-white shadow-[0_8px_30px_rgba(31,41,35,0.045)]";
-const muted = "text-[#747d75]";
-
-/* ---------- Open the PDF and read every page size ---------- */
+  "rounded-xl border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_#000]";
+const muted = "text-black/75";
 
 function usePdfDocument(file) {
   const [state, setState] = useState({ doc: null, sizes: [], error: "" });
@@ -98,8 +97,6 @@ function usePdfDocument(file) {
 
   return state;
 }
-
-/* ---------- One page, drawn only while it is near the screen ---------- */
 
 function PageCanvas({ doc, number, grayscale }) {
   const boxRef = useRef(null);
@@ -156,8 +153,6 @@ function PageCanvas({ doc, number, grayscale }) {
     </div>
   );
 }
-
-/* ---------- Crop handles ---------- */
 
 const HANDLES = [
   { id: "nw", sides: ["top", "left"], x: 0, y: 0, cursor: "nwse-resize" },
@@ -245,22 +240,20 @@ function CropPage({ doc, number, size, crop, onChange, grayscale }) {
     >
       <div
         ref={stageRef}
-        className="relative select-none shadow-lg"
+        className="relative select-none border-[3px] border-black shadow-[6px_6px_0px_0px_#000]"
         style={{ aspectRatio: `${size.width} / ${size.height}` }}
       >
         <PageCanvas doc={doc} number={number} grayscale={grayscale} />
 
-        {/* Shaded = will be cut off */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className="absolute"
-            style={{ ...keep, boxShadow: "0 0 0 9999px rgba(15, 22, 18, 0.5)" }}
+            style={{ ...keep, boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)" }}
           />
         </div>
 
-        {/* Kept area. Only the handles catch touches, so the page still scrolls. */}
         <div
-          className="pointer-events-none absolute border-2 border-dashed border-[#52745d]"
+          className="pointer-events-none absolute border-2 border-dashed border-[#FF1E8E]"
           style={keep}
         >
           {HANDLES.map((handle) => (
@@ -268,7 +261,7 @@ function CropPage({ doc, number, size, crop, onChange, grayscale }) {
               key={handle.id}
               type="button"
               aria-label={`Page ${number}: ${LABELS[handle.id]}. Use arrow keys to adjust.`}
-              className="group pointer-events-auto absolute flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a9c7b2]"
+              className="group pointer-events-auto absolute flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDE59]"
               style={{
                 left: pct(handle.x),
                 top: pct(handle.y),
@@ -280,19 +273,19 @@ function CropPage({ doc, number, size, crop, onChange, grayscale }) {
               onPointerCancel={endDrag}
               onKeyDown={(event) => onKeyDown(event, handle.sides)}
             >
-              <span className="h-4 w-4 rounded-[4px] border-2 border-[#52745d] bg-white shadow-md transition-transform group-hover:scale-125" />
+              <span className="h-4 w-4 rounded-none border-2 border-black bg-[#FFDE59] shadow-[2px_2px_0px_0px_#000] transition-transform group-hover:scale-125 group-hover:bg-[#A3E635]" />
             </button>
           ))}
         </div>
       </div>
-      <figcaption className="mt-3 text-center text-xs font-medium text-[#cfd6d0]">
-        Page {number}
+      <figcaption className="mt-3 text-center">
+        <span className="inline-block rounded-full border-2 border-black bg-white px-3 py-0.5 text-xs font-black uppercase text-black shadow-[2px_2px_0px_0px_#000]">
+          Page {number}
+        </span>
       </figcaption>
     </figure>
   );
 }
-
-/* ---------- Exact crop controls ---------- */
 
 function CropControls({ page, crop, onChange }) {
   const toMm = (points) => Math.round((points * 25.4) / 72);
@@ -302,19 +295,19 @@ function CropControls({ page, crop, onChange }) {
     <div>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold tracking-tight text-[#27332b]">
+          <h3 className="text-sm font-black uppercase tracking-tight text-black">
             Trim margins
           </h3>
-          <p className={`mt-0.5 text-xs ${muted}`}>
+          <p className={`mt-0.5 text-xs font-bold ${muted}`}>
             Fine-tune each edge of the page.
           </p>
         </div>
         <button
           type="button"
           onClick={() => onChange(NO_CROP)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#55735e] transition hover:bg-[#f0f5f0]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border-2 border-black bg-[#FFDE59] px-2.5 py-1.5 text-xs font-black uppercase text-black shadow-[2px_2px_0px_0px_#000] transition hover:bg-[#A3E635]"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
+          <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.5} />
           Reset
         </button>
       </div>
@@ -326,9 +319,9 @@ function CropControls({ page, crop, onChange }) {
 
           return (
             <label key={side} className="block">
-              <span className="flex justify-between text-xs font-semibold text-[#5f6a61]">
-                <span className="capitalize">{side}</span>
-                <span className="tabular-nums text-[#34483a]">
+              <span className="flex justify-between text-xs font-black uppercase text-black">
+                <span>{side}</span>
+                <span className="tabular-nums">
                   {(crop[side] * 100).toFixed(1)}%
                   {length ? ` · ${toMm(crop[side] * length)} mm` : ""}
                 </span>
@@ -344,7 +337,7 @@ function CropControls({ page, crop, onChange }) {
                     clampSide(crop, side, Number(event.target.value) / 100)
                   )
                 }
-                className="mt-2 h-1.5 w-full cursor-pointer accent-[#6f8f7a]"
+                className="mt-2 h-2 w-full cursor-pointer accent-[#FF1E8E]"
               />
             </label>
           );
@@ -356,16 +349,13 @@ function CropControls({ page, crop, onChange }) {
 
 function Spinner({ text }) {
   return (
-    <div className="flex min-h-[320px] items-center justify-center gap-3 rounded-xl bg-[#f2f5f1] text-sm font-medium text-[#68736a]">
-      <Loader2 className="h-5 w-5 animate-spin text-[#6f8f7a]" />
+    <div className="flex min-h-[320px] items-center justify-center gap-3 rounded-xl border-[3px] border-black bg-[#FFF8DC] text-sm font-black uppercase tracking-wide text-black shadow-[4px_4px_0px_0px_#000]">
+      <Loader2 className="h-5 w-5 animate-spin text-[#FF1E8E]" strokeWidth={2.5} />
       {text}
     </div>
   );
 }
 
-/* ---------- Build the output PDF in the browser ---------- */
-
-/* Best columns, rows and paper direction for any number of pages per sheet */
 function bestLayout(count, size) {
   let best;
   for (const [sheetW, sheetH] of [
@@ -388,7 +378,6 @@ function bestLayout(count, size) {
           rows,
           scale,
           empty,
-          // Keep full A4 sheet dimensions so printers/viewers don't add extra letterboxing margins
           sheetW,
           sheetH,
           cellW,
@@ -401,7 +390,6 @@ function bestLayout(count, size) {
   return best;
 }
 
-/* The part of a page that is kept, in the page's own coordinates */
 function keptBox(page, crop) {
   const turns = (((page.getRotation().angle / 90) % 4) + 4) % 4;
   const shown = [crop.top, crop.right, crop.bottom, crop.left];
@@ -425,7 +413,6 @@ function keptBox(page, crop) {
   };
 }
 
-/* Draw highlights, notes and form answers into the page, so they survive the layout */
 function stampAnnotations(page) {
   const annots = page.node.Annots();
   if (!annots) return;
@@ -437,7 +424,7 @@ function stampAnnotations(page) {
     const annot = annots.lookupMaybe(index, PDFDict);
     if (!annot) continue;
     const flags = annot.lookupMaybe(PDFName.of("F"), PDFNumber)?.asNumber() ?? 0;
-    if (flags & 2 || flags & 32) continue; // hidden
+    if (flags & 2 || flags & 32) continue;
 
     const appearances = annot.lookupMaybe(PDFName.of("AP"), PDFDict);
     if (!appearances) continue;
@@ -495,7 +482,6 @@ async function buildPdf(file, crop, perSheet) {
   const pages = source.getPages();
   const boxes = pages.map((page) => keptBox(page, crop));
 
-  // 1 per sheet: just shrink the page boxes, which keeps links working
   if (perSheet === 1) {
     pages.forEach((page, i) => {
       const { left, bottom, right, top } = boxes[i];
@@ -517,7 +503,7 @@ async function buildPdf(file, crop, perSheet) {
 
   const filled = pages
     .map((_, i) => i)
-    .filter((i) => pages[i].node.Contents()); // skip blank pages
+    .filter((i) => pages[i].node.Contents());
   const embedded = await output.embedPages(
     filled.map((i) => pages[i]),
     filled.map((i) => boxes[i])
@@ -529,7 +515,6 @@ async function buildPdf(file, crop, perSheet) {
       ? { width: top - bottom, height: right - left }
       : { width: right - left, height: top - bottom };
 
-  // Use the largest cropped page dimensions across the PDF so mixed page sizes fit properly
   const refSize = boxes.reduce(
     (acc, box) => {
       const s = sizeOf(box);
@@ -610,23 +595,27 @@ function Uploader({ onSelect }) {
   };
 
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 pb-20 pt-12 sm:pt-20">
-      <div className="mx-auto max-w-2xl text-center">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#dce5dc] bg-white text-[#587560] shadow-sm">
-          <Sparkles className="h-6 w-6" />
-        </div>
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#718678]">
+    <section className="mx-auto w-full max-w-4xl px-5 pb-16 pt-12 sm:pt-16">
+      <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
+        <div className="mb-5 inline-flex -rotate-2 items-center gap-1.5 border-[3px] border-black bg-[#FFDE59] px-4 py-1.5 text-xs font-black uppercase tracking-widest text-black shadow-[4px_4px_0px_0px_#000]">
+          <Sparkles className="h-4 w-4" strokeWidth={2.5} />
           A smarter way to print
-        </p>
-        <h2 className="text-4xl font-semibold tracking-[-0.045em] text-[#263129] sm:text-6xl">
+        </div>
+
+        <h2 className="text-4xl font-black uppercase leading-[1.05] tracking-tight text-black sm:text-6xl">
           Make every page
-          <span className="block text-[#718b78]">go further.</span>
+          <span className="mt-3 inline-block -rotate-1 border-[3px] border-black bg-[#A3E635] px-4 py-1 shadow-[6px_6px_0px_0px_#000]">
+            go further.
+          </span>
         </h2>
-        <p className="mx-auto mt-5 max-w-lg text-sm leading-7 text-[#737d74] sm:text-base">
+
+        <p className="mx-auto mt-6 max-w-lg border-l-4 border-black pl-4 text-left text-sm font-bold leading-relaxed text-black/80 sm:text-base">
           Clean up PDF margins, save ink, and fit more notes onto fewer sheets.
           Everything starts right here in your browser.
         </p>
       </div>
+
+      <div className="mx-auto my-8 h-3 max-w-2xl border-y-[3px] border-black bg-[repeating-linear-gradient(-45deg,#FFDE59,#FFDE59_10px,#000_10px,#000_20px)]" />
 
       <label
         onDragOver={(event) => {
@@ -643,26 +632,26 @@ function Uploader({ onSelect }) {
           setIsDragging(false);
           handleFile(event.dataTransfer.files?.[0]);
         }}
-        className={`mx-auto mt-10 flex max-w-2xl cursor-pointer flex-col items-center rounded-3xl border border-dashed px-6 py-12 text-center transition duration-300 sm:py-16 ${
+        className={`mx-auto flex max-w-2xl cursor-pointer flex-col items-center rounded-xl border-[3px] border-dashed px-6 py-12 text-center shadow-[6px_6px_0px_0px_#000] transition-all duration-150 sm:py-16 ${
           isDragging
-            ? "scale-[1.01] border-[#6f8f7a] bg-[#edf3ed] shadow-lg"
-            : "border-[#cbd7cc] bg-white/80 hover:border-[#789681] hover:bg-white hover:shadow-[0_16px_45px_rgba(45,65,48,0.07)]"
+            ? "scale-[1.01] border-black bg-[#A3E635]"
+            : "border-black bg-[#FFF8DC] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[#FFDE59]/40 hover:shadow-[9px_9px_0px_0px_#000]"
         }`}
       >
-        <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#edf3ed] text-[#5e7d66]">
-          <UploadCloud className="h-8 w-8" />
+        <span className="flex h-16 w-16 items-center justify-center rounded-xl border-[3px] border-black bg-[#FF1E8E] text-white shadow-[4px_4px_0px_0px_#000]">
+          <UploadCloud className="h-8 w-8" strokeWidth={2.5} />
         </span>
-        <span className="mt-5 text-lg font-semibold tracking-tight text-[#2d3930]">
+        <span className="mt-5 text-xl font-black uppercase tracking-tight text-black">
           Drop your PDF here
         </span>
-        <span className="mt-1.5 text-sm text-[#89928a]">
+        <span className="mt-1.5 text-sm font-bold text-black/75">
           or browse files from your device
         </span>
-        <span className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#2d3930] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#405548]">
-          <FileUp className="h-4 w-4" />
+        <span className="mt-6 inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-black px-6 py-3 text-xs font-black uppercase tracking-wider text-white shadow-[4px_4px_0px_0px_#A3E635]">
+          <FileUp className="h-4 w-4" strokeWidth={2.5} />
           Choose PDF
         </span>
-        <span className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-[#a0a8a1]">
+        <span className="mt-4 rounded-full border-2 border-black bg-white px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-black">
           PDF files only
         </span>
         <input
@@ -679,19 +668,19 @@ function Uploader({ onSelect }) {
       {error && (
         <p
           role="alert"
-          className="mx-auto mt-4 max-w-2xl text-center text-sm font-medium text-rose-700"
+          className="mx-auto mt-4 max-w-2xl rounded-md border-[3px] border-black bg-[#FF5722] p-3 text-center text-sm font-black text-white shadow-[4px_4px_0px_0px_#000]"
         >
           {error}
         </p>
       )}
 
-      <div className="mx-auto mt-8 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs font-medium text-[#89938a]">
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="h-4 w-4 text-[#789681]" />
+      <div className="mx-auto mt-10 flex max-w-2xl flex-wrap items-center justify-center gap-4 text-xs font-black uppercase tracking-wide text-black">
+        <span className="inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-[#A3E635] px-4 py-2.5 shadow-[4px_4px_0px_0px_#000]">
+          <ShieldCheck className="h-4 w-4" strokeWidth={2.5} />
           Files processed securely
         </span>
-        <span className="inline-flex items-center gap-1.5">
-          <FileText className="h-4 w-4 text-[#789681]" />
+        <span className="inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-[#00D2FF] px-4 py-2.5 shadow-[4px_4px_0px_0px_#000]">
+          <FileText className="h-4 w-4" strokeWidth={2.5} />
           No account required
         </span>
       </div>
@@ -706,41 +695,41 @@ function Toggle({ icon: Icon, title, description, checked, onChange }) {
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition duration-200 ${
+      className={`flex w-full items-center gap-3 rounded-lg border-[3px] border-black p-3.5 text-left transition-all duration-150 ${
         checked
-          ? "border-[#cbd9cd] bg-[#f3f7f2]"
-          : "border-[#e8ebe6] bg-white hover:bg-[#fafbf9]"
+          ? "bg-[#A3E635] shadow-[4px_4px_0px_0px_#000]"
+          : "bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-[#FFF8DC]"
       }`}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf3ed] text-[#63806a]">
-        <Icon className="h-5 w-5" />
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border-2 border-black bg-white text-black">
+        <Icon className="h-5 w-5" strokeWidth={2.5} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#344037]">
+        <span className="block text-sm font-black uppercase tracking-tight text-black">
           {title}
         </span>
         {description && (
-          <span className="mt-0.5 block text-xs leading-5 text-[#89928a]">
+          <span className="mt-0.5 block text-xs font-bold leading-5 text-black/75">
             {description}
           </span>
         )}
       </span>
       <span
-        className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-[#6f8f7a]" : "bg-[#dce1dc]"
+        className={`relative h-7 w-12 shrink-0 rounded-full border-2 border-black transition-colors ${
+          checked ? "bg-black" : "bg-white"
         }`}
       >
         <span
-          className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
-            checked ? "translate-x-5" : "translate-x-1"
+          className={`absolute top-0.5 h-5 w-5 rounded-full border-2 border-black transition-transform ${
+            checked
+              ? "translate-x-5 bg-[#FFDE59]"
+              : "translate-x-0.5 bg-[#FF1E8E]"
           }`}
         />
       </span>
     </button>
   );
 }
-
-/* ---------- Pages per sheet ---------- */
 
 function PerSheetPicker({ value, onChange, size }) {
   const [text, setText] = useState(String(value));
@@ -751,12 +740,12 @@ function PerSheetPicker({ value, onChange, size }) {
   };
   const layout = size && bestLayout(value, size);
   const stepClass =
-    "flex h-10 w-10 items-center justify-center rounded-xl border border-[#e6e8e3] hover:bg-[#f4f7f3] disabled:opacity-35";
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-md border-2 border-black bg-white text-black shadow-[2px_2px_0px_0px_#000] transition hover:bg-[#FFDE59] disabled:opacity-40";
 
   return (
     <div>
-      <h3 className="flex items-center gap-2 text-sm font-bold text-[#27332b]">
-        <Grid2X2 className="h-4 w-4 text-[#718b78]" /> Pages per sheet
+      <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-tight text-black">
+        <Grid2X2 className="h-4 w-4 text-[#FF1E8E]" strokeWidth={2.5} /> Pages per sheet
       </h3>
       <div className="mt-3 flex items-center gap-2">
         <button
@@ -766,7 +755,7 @@ function PerSheetPicker({ value, onChange, size }) {
           onClick={() => set(value - 1)}
           aria-label="Fewer pages per sheet"
         >
-          <Minus className="h-4 w-4" />
+          <Minus className="h-4 w-4" strokeWidth={2.5} />
         </button>
         <input
           type="number"
@@ -785,7 +774,7 @@ function PerSheetPicker({ value, onChange, size }) {
               onChange(number);
           }}
           onBlur={() => set(Number(text))}
-          className="h-10 w-full min-w-0 rounded-xl border border-[#e6e8e3] text-center font-bold"
+          className="h-10 w-full min-w-0 rounded-md border-2 border-black bg-[#FFFDF5] text-center text-sm font-black text-black shadow-[2px_2px_0px_0px_#000] outline-none focus:bg-[#FFDE59]"
         />
         <button
           type="button"
@@ -794,19 +783,19 @@ function PerSheetPicker({ value, onChange, size }) {
           onClick={() => set(value + 1)}
           aria-label="More pages per sheet"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" strokeWidth={2.5} />
         </button>
       </div>
-      <div className="mt-2 flex gap-1.5">
+      <div className="mt-2.5 flex gap-1.5">
         {[1, 2, 4, 6, 9].map((number) => (
           <button
             key={number}
             type="button"
             onClick={() => set(number)}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${
+            className={`flex-1 rounded-md border-2 border-black py-1.5 text-xs font-black transition ${
               value === number
-                ? "bg-[#2e3c32] text-white"
-                : "bg-[#f0f5ef] text-[#55735e]"
+                ? "bg-[#00D2FF] text-black shadow-[2px_2px_0px_0px_#000]"
+                : "bg-white text-black/80 hover:bg-[#FFF8DC]"
             }`}
           >
             {number}
@@ -814,7 +803,7 @@ function PerSheetPicker({ value, onChange, size }) {
         ))}
       </div>
       {layout && value > 1 && (
-        <p className={`mt-2 text-xs ${muted}`}>
+        <p className={`mt-2 text-xs font-bold ${muted}`}>
           {layout.cols} across × {layout.rows} down,{" "}
           {layout.landscape ? "landscape" : "portrait"} A4
           {value > 9 ? ". Text may be very small." : ""}
@@ -823,8 +812,6 @@ function PerSheetPicker({ value, onChange, size }) {
     </div>
   );
 }
-
-/* ---------- Pages on the left, controls on the right ---------- */
 
 function Workspace({ file, onRemove }) {
   const [crop, setCrop] = useState(NO_CROP);
@@ -870,12 +857,12 @@ function Workspace({ file, onRemove }) {
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="min-w-0 space-y-5 self-start rounded-2xl bg-[#3a423c] px-4 py-5">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 py-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <section className="min-w-0 space-y-6 self-start rounded-xl border-[3px] border-black bg-[#1F2421] px-5 py-6 shadow-[6px_6px_0px_0px_#000]">
         {error ? (
           <p
             role="alert"
-            className="rounded-xl bg-rose-50 p-4 text-sm font-medium text-rose-700"
+            className="rounded-md border-[3px] border-black bg-[#FF5722] p-4 text-sm font-black text-white shadow-[4px_4px_0px_0px_#000]"
           >
             {error}
           </p>
@@ -897,65 +884,67 @@ function Workspace({ file, onRemove }) {
       </section>
 
       <aside
-        className={`${card} order-first space-y-6 self-start p-5 lg:sticky lg:top-24 lg:order-last lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto`}
+        className={`${card} order-first space-y-6 self-start overflow-hidden p-0 lg:sticky lg:top-24 lg:order-last lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto`}
       >
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-[#2e3931]">
+        <div className="border-b-[3px] border-black bg-[#FFDE59] px-5 py-4">
+          <p className="truncate text-sm font-black text-black">
             {file.name}
           </p>
-          <p className="mt-0.5 text-xs text-[#929b93]">
+          <p className="mt-1 text-xs font-bold text-black/80">
             {formatSize(file.size)}
             {sizes.length ? ` · ${sizes.length} pages` : ""} ·{" "}
             <button
               type="button"
               onClick={onRemove}
-              className="font-semibold text-[#55735e] hover:underline"
+              className="font-black underline hover:text-[#FF1E8E]"
             >
               Change file
             </button>
           </p>
         </div>
 
-        <CropControls page={first} crop={crop} onChange={setCrop} />
-        <PerSheetPicker
-          value={perSheet}
-          onChange={setPerSheet}
-          size={keptSize}
-        />
-        <Toggle
-          icon={Droplet}
-          title="Black and white"
-          description="Saves colour ink."
-          checked={blackWhite}
-          onChange={setBlackWhite}
-        />
+        <div className="space-y-6 p-5 pt-0">
+          <CropControls page={first} crop={crop} onChange={setCrop} />
+          <div className="h-[3px] w-full bg-black" />
+          <PerSheetPicker
+            value={perSheet}
+            onChange={setPerSheet}
+            size={keptSize}
+          />
+          <Toggle
+            icon={Droplet}
+            title="Black and white"
+            description="Saves colour ink."
+            checked={blackWhite}
+            onChange={setBlackWhite}
+          />
 
-        <div>
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={isProcessing || !doc}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2e3c32] text-sm font-semibold text-white hover:bg-[#405748] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isProcessing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Preparing your
-                PDF…
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" /> Download PDF
-              </>
-            )}
-          </button>
-          {processError && (
-            <p
-              role="alert"
-              className="mt-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700"
+          <div>
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={isProcessing || !doc}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border-[3px] border-black bg-[#FF1E8E] px-5 py-3.5 text-sm font-black uppercase tracking-wider text-white shadow-[5px_5px_0px_0px_#000] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0px_0px_#000] disabled:cursor-not-allowed disabled:bg-black/25 disabled:text-black/50 disabled:shadow-none"
             >
-              {processError}
-            </p>
-          )}
+              {isProcessing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.5} /> Preparing your PDF…
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" strokeWidth={2.5} /> Download PDF
+                </>
+              )}
+            </button>
+            {processError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-md border-2 border-black bg-[#FF5722] p-3 text-xs font-black text-white shadow-[3px_3px_0px_0px_#000]"
+              >
+                {processError}
+              </p>
+            )}
+          </div>
         </div>
       </aside>
     </div>
@@ -966,42 +955,56 @@ export default function PdfOptimizerPage() {
   const [file, setFile] = useState(null);
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] font-sans text-[#29342c] antialiased selection:bg-[#dce8dd] selection:text-[#2e4935]">
-      <Link href="/" className="block px-4 py-2 text-sm font-semibold text-[#55735e]">
-        ← All tools
-      </Link>
-      <header className="sticky top-0 z-50 border-b border-[#e6eae4] bg-[#f8f9f6]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2e3c32] text-white shadow-sm">
-              <FileText className="h-5 w-5" />
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#FFFDF5] font-sans text-black antialiased">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 [background-image:linear-gradient(to_right,#00000018_1px,transparent_1px),linear-gradient(to_bottom,#00000018_1px,transparent_1px)] [background-size:40px_40px]"
+      />
+
+      <header className="sticky top-0 z-50 border-b-[3px] border-black bg-[#FFFDF5]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8">
+          <Link href="/" className="group inline-flex items-center gap-3.5">
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg border-[3px] border-black bg-[#FF1E8E] text-white shadow-[4px_4px_0px_0px_#000] transition-transform duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:shadow-[6px_6px_0px_0px_#000]">
+              <FileText className="h-5 w-5" strokeWidth={2.5} />
             </span>
             <div>
-              <h1 className="text-sm font-bold tracking-tight text-[#29342c] sm:text-base">
+              <h1 className="text-lg font-black uppercase leading-none tracking-tight text-black">
                 Paperwise
               </h1>
-              <p className="text-[10px] font-medium tracking-[0.08em] text-[#8a958b]">
-                PDF OPTIMIZER
+              <p className="mt-1 inline-block rounded-full border-2 border-black bg-[#A3E635] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-black">
+                PDF Optimizer
               </p>
             </div>
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden items-center gap-2 rounded-md border-[3px] border-black bg-[#FFDE59] px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wide text-black shadow-[3px_3px_0px_0px_#000] sm:flex">
+              <ShieldCheck className="h-4 w-4" strokeWidth={2.5} />
+              Simple. Private. Efficient.
+            </div>
+
+            {file ? (
+              <button
+                type="button"
+                onClick={() => setFile(null)}
+                className="inline-flex items-center gap-1.5 rounded-md border-[3px] border-black bg-white px-3.5 py-2 text-xs font-black uppercase text-black shadow-[3px_3px_0px_0px_#000] transition hover:bg-[#00D2FF]"
+              >
+                New file
+              </button>
+            ) : (
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 rounded-md border-[3px] border-black bg-white px-3.5 py-2 text-xs font-black uppercase tracking-wide text-black shadow-[3px_3px_0px_0px_#000] transition hover:bg-[#FFDE59]"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={2.5} />
+                All Tools
+              </Link>
+            )}
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-[#e4e9e2] bg-white/70 px-3 py-1.5 text-[11px] font-medium text-[#78867b] sm:flex">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#789681]" />
-            Simple. Private. Efficient.
-          </div>
-          {file && (
-            <button
-              type="button"
-              onClick={() => setFile(null)}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-[#718678] transition hover:bg-[#edf3ed] hover:text-[#34483a]"
-            >
-              New file
-            </button>
-          )}
         </div>
       </header>
 
-      <main>
+      <main className="flex-1">
         {file ? (
           <Workspace
             key={`${file.name}-${file.size}-${file.lastModified}`}
@@ -1013,8 +1016,11 @@ export default function PdfOptimizerPage() {
         )}
       </main>
 
-      <footer className="border-t border-[#e8ebe6] px-4 py-5 text-center text-[11px] text-[#a0a8a1]">
-        Made for clearer notes and fewer printed pages.
+      <footer className="mt-auto w-full">
+        <div className="h-3 w-full border-t-[3px] border-black bg-[repeating-conic-gradient(#000_0%_25%,#fff_0%_50%)] [background-size:14px_14px]" />
+        <div className="bg-black py-4 text-center text-xs font-black uppercase tracking-widest text-white">
+          Paperwise · Make your study material work better for you.
+        </div>
       </footer>
     </div>
   );
